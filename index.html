@@ -1,0 +1,2491 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Swim &amp; Finswim Achievement Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet" />
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace']
+                    },
+                    colors: {
+                        navy: {
+                            850: '#0d2342',
+                            900: '#091930',
+                            950: '#050e1c'
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background-color: #f1f5f9;
+            color: #0f172a;
+        }
+        .tab-active {
+            color: #0284c7;
+            border-bottom: 2px solid #0284c7;
+            background-color: rgba(2, 132, 199, 0.06);
+        }
+        .medal-gold {
+            background: linear-gradient(135deg, #fef08a 0%, #f59e0b 100%);
+            color: #451a03;
+        }
+        .medal-silver {
+            background: linear-gradient(135deg, #f8fafc 0%, #cbd5e1 100%);
+            color: #0f172a;
+        }
+        .medal-bronze {
+            background: linear-gradient(135deg, #fed7aa 0%, #c2410c 100%);
+            color: #ffffff;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+        }
+
+        /* Print & PDF Report Styling */
+        #pdf-report-container {
+            display: none;
+        }
+
+        @media print {
+            body {
+                background-color: #ffffff !important;
+                color: #0f172a !important;
+            }
+            header,
+            main,
+            #toast-container,
+            #profile-modal,
+            #race-modal,
+            #target-meet-modal,
+            #milestone-modal,
+            #dryland-edit-modal,
+            #confirm-modal,
+            #pdf-export-modal {
+                display: none !important;
+            }
+            #pdf-report-container {
+                display: block !important;
+                width: 100% !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            .pdf-section {
+                break-inside: avoid;
+                page-break-inside: avoid;
+                margin-bottom: 20px;
+            }
+            .pdf-table {
+                width: 100%;
+                border-collapse: collapse;
+                font-size: 11px;
+            }
+            .pdf-table th,
+            .pdf-table td {
+                border: 1px solid #cbd5e1;
+                padding: 6px 8px;
+                text-align: left;
+            }
+            .pdf-table th {
+                background-color: #f1f5f9 !important;
+                font-weight: 700;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-[70] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Hidden JSON File Input for Backup Import -->
+    <input type="file" id="json-import-input" accept="application/json,.json" onchange="handleImportJson(event)" class="hidden" />
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-navy-950 text-white sticky top-0 z-30 border-b border-white/10 shadow-lg">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-wrap items-center justify-between gap-3 py-3.5">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center shrink-0 shadow-md">
+                        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2 2-2 2-2M3 20c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2 2-2 2-2M14 7a2 2 0 11-4 0 2 2 0 014 0zM6 12l4-2 3 2 5-3" />
+                        </svg>
+                    </div>
+                    <div class="min-w-0">
+                        <h1 class="text-base sm:text-lg font-extrabold tracking-tight truncate">Swim &amp; Finswim Achievement Tracker</h1>
+                        <p class="text-[11px] text-cyan-300/80 truncate">Competition Results, Personal Bests, Milestones &amp; Dry-Land Log</p>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <button type="button" onclick="openPdfExportModal()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-sm">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                        <span>Download PDF</span>
+                    </button>
+                    <button type="button" onclick="handleExportJson()" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-slate-100 border border-white/15 text-xs font-bold transition">
+                        Export JSON
+                    </button>
+                    <button type="button" onclick="triggerJsonImport()" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-slate-100 border border-white/15 text-xs font-bold transition">
+                        Import JSON
+                    </button>
+                    <button type="button" onclick="openProfileModal()" class="px-3 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-sm">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                        </svg>
+                        <span>Edit Profile</span>
+                    </button>
+                    <button type="button" onclick="confirmClearAllData()" class="px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 border border-rose-400/30 text-xs font-bold transition flex items-center gap-1.5">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                        </svg>
+                        <span>Clear All Data</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Sub-navigation Tabs -->
+            <nav aria-label="Primary Sections" class="flex items-center gap-1 sm:gap-4 overflow-x-auto border-t border-white/10 -mx-4 px-4 sm:mx-0 sm:px-0">
+                <button type="button" id="tab-btn-medals" onclick="switchTab('medals')" class="tab-active py-3.5 px-3 text-xs sm:text-sm font-bold whitespace-nowrap rounded-t-lg transition">
+                    Medals &amp; Meets
+                </button>
+                <button type="button" id="tab-btn-pbs" onclick="switchTab('pbs')" class="py-3.5 px-3 text-xs sm:text-sm font-semibold text-slate-300 hover:text-white whitespace-nowrap rounded-t-lg transition">
+                    Personal Bests
+                </button>
+                <button type="button" id="tab-btn-training" onclick="switchTab('training')" class="py-3.5 px-3 text-xs sm:text-sm font-semibold text-slate-300 hover:text-white whitespace-nowrap rounded-t-lg transition">
+                    Training &amp; Milestones
+                </button>
+                <button type="button" id="tab-btn-dryland" onclick="switchTab('dryland')" class="py-3.5 px-3 text-xs sm:text-sm font-semibold text-slate-300 hover:text-white whitespace-nowrap rounded-t-lg transition">
+                    Dry-Land Workouts
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- Swimmer Profile Banner & Live Computed Stats -->
+        <section class="bg-gradient-to-r from-navy-900 via-navy-850 to-slate-900 text-white rounded-2xl p-5 sm:p-6 shadow-md border border-slate-800">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+                <div class="space-y-2 min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span id="profile-category-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-cyan-500/20 text-cyan-300 border border-cyan-400/30">
+                            Category Not Set
+                        </span>
+                        <span id="profile-age-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/10 text-slate-200">
+                            Age: —
+                        </span>
+                    </div>
+                    <div class="flex items-center gap-2.5">
+                        <h2 id="profile-name-display" class="text-2xl sm:text-3xl font-extrabold tracking-tight truncate">
+                            Swimmer Name Not Set
+                        </h2>
+                        <button type="button" onclick="openProfileModal()" title="Edit Swimmer Profile" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-cyan-200 transition shrink-0">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                            </svg>
+                        </button>
+                    </div>
+                    <p id="profile-club-display" class="text-sm text-slate-300 flex items-center gap-1.5">
+                        <svg class="w-4 h-4 text-cyan-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                        </svg>
+                        <span>Club / Academy not set</span>
+                    </p>
+                </div>
+
+                <!-- Live Computed Stats Grid -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 lg:w-auto shrink-0">
+                    <div class="bg-white/5 border border-white/10 rounded-xl p-3.5 min-w-[125px]">
+                        <div class="text-[11px] font-bold uppercase tracking-wider text-amber-300">Total Medals</div>
+                        <div id="stat-total-medals" class="text-2xl sm:text-3xl font-extrabold font-mono mt-1">0</div>
+                        <div id="stat-medal-breakdown" class="text-[11px] text-slate-300 mt-0.5 font-mono">0G · 0S · 0B</div>
+                    </div>
+                    <div class="bg-white/5 border border-white/10 rounded-xl p-3.5 min-w-[125px]">
+                        <div class="text-[11px] font-bold uppercase tracking-wider text-cyan-300">Personal Bests</div>
+                        <div id="stat-total-pbs" class="text-2xl sm:text-3xl font-extrabold font-mono mt-1">0</div>
+                        <div class="text-[11px] text-slate-300 mt-0.5">Events tracked</div>
+                    </div>
+                    <div class="bg-white/5 border border-white/10 rounded-xl p-3.5 min-w-[125px]">
+                        <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-300">Meets Attended</div>
+                        <div id="stat-total-meets" class="text-2xl sm:text-3xl font-extrabold font-mono mt-1">0</div>
+                        <div class="text-[11px] text-slate-300 mt-0.5">Competitions</div>
+                    </div>
+                    <div class="bg-white/5 border border-white/10 rounded-xl p-3.5 min-w-[125px]">
+                        <div class="text-[11px] font-bold uppercase tracking-wider text-orange-300">Dry-Land Streak</div>
+                        <div id="stat-dryland-streak" class="text-2xl sm:text-3xl font-extrabold font-mono mt-1">0d</div>
+                        <div class="text-[11px] text-slate-300 mt-0.5">Workout streak</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TAB 1: MEDALS & MEETS                                     -->
+        <!-- ========================================================= -->
+        <section id="view-medals" class="space-y-6">
+            <!-- Gold / Silver / Bronze Tally Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div class="bg-white rounded-2xl p-5 border border-amber-200/80 shadow-sm flex items-center justify-between">
+                    <div>
+                        <div class="text-xs font-extrabold uppercase tracking-wider text-amber-600">Gold Medals</div>
+                        <div id="tally-gold" class="text-3xl font-extrabold font-mono text-slate-900 mt-1">0</div>
+                        <p class="text-xs text-slate-500 mt-0.5">1st Place Finishes</p>
+                    </div>
+                    <div class="w-12 h-12 rounded-2xl medal-gold flex items-center justify-center font-extrabold text-lg shadow">1st</div>
+                </div>
+
+                <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex items-center justify-between">
+                    <div>
+                        <div class="text-xs font-extrabold uppercase tracking-wider text-slate-600">Silver Medals</div>
+                        <div id="tally-silver" class="text-3xl font-extrabold font-mono text-slate-900 mt-1">0</div>
+                        <p class="text-xs text-slate-500 mt-0.5">2nd Place Finishes</p>
+                    </div>
+                    <div class="w-12 h-12 rounded-2xl medal-silver flex items-center justify-center font-extrabold text-lg shadow border border-slate-300">2nd</div>
+                </div>
+
+                <div class="bg-white rounded-2xl p-5 border border-orange-200/80 shadow-sm flex items-center justify-between">
+                    <div>
+                        <div class="text-xs font-extrabold uppercase tracking-wider text-orange-700">Bronze Medals</div>
+                        <div id="tally-bronze" class="text-3xl font-extrabold font-mono text-slate-900 mt-1">0</div>
+                        <p class="text-xs text-slate-500 mt-0.5">3rd Place Finishes</p>
+                    </div>
+                    <div class="w-12 h-12 rounded-2xl medal-bronze flex items-center justify-center font-extrabold text-lg shadow">3rd</div>
+                </div>
+            </div>
+
+            <!-- Controls & Filters -->
+            <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h3 class="text-lg font-extrabold text-slate-900">Logged Races &amp; Competition Results</h3>
+                        <p class="text-xs text-slate-500">Track official timings, medals, and gold medal winner benchmarks</p>
+                    </div>
+                    <button type="button" onclick="openRaceModal()" class="px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs sm:text-sm font-bold shadow-sm transition flex items-center justify-center gap-1.5 self-start sm:self-auto">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                        </svg>
+                        <span>+ Log Race</span>
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100">
+                    <div>
+                        <label for="filter-medal" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Medal / Placement</label>
+                        <select id="filter-medal" onchange="renderMedalsAndMeets()" class="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-cyan-500 focus:outline-none">
+                            <option value="ALL">All Placements</option>
+                            <option value="Gold">Gold Medal</option>
+                            <option value="Silver">Silver Medal</option>
+                            <option value="Bronze">Bronze Medal</option>
+                            <option value="No Medal / Finalist / Heat">No Medal / Finalist / Heat</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="filter-event" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Event</label>
+                        <select id="filter-event" onchange="renderMedalsAndMeets()" class="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-cyan-500 focus:outline-none">
+                            <option value="ALL">All Events</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="filter-race-search" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Search Meet or Notes</label>
+                        <input type="text" id="filter-race-search" oninput="renderMedalsAndMeets()" placeholder="Type meet name, event, or note..." class="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-cyan-500 focus:outline-none" />
+                    </div>
+                </div>
+            </div>
+
+            <!-- Race Cards Grid -->
+            <div id="races-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TAB 2: PERSONAL BESTS & PROGRESSION CHART                 -->
+        <!-- ========================================================= -->
+        <section id="view-pbs" class="hidden space-y-6">
+            <!-- Discipline / Stroke Filter -->
+            <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h3 class="text-lg font-extrabold text-slate-900">Personal Bests &amp; Time Progression</h3>
+                    <p class="text-xs text-slate-500">Automatically computed fastest time per event with progression trend chart</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <select id="pb-discipline-filter" onchange="handlePbFilterChange()" class="px-3 py-2 text-xs sm:text-sm font-semibold rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-cyan-500 focus:outline-none">
+                        <option value="ALL">All Disciplines</option>
+                        <option value="Swimming">Swimming</option>
+                        <option value="Finswimming">Finswimming</option>
+                    </select>
+                    <select id="pb-stroke-filter" onchange="handlePbFilterChange()" class="px-3 py-2 text-xs sm:text-sm font-semibold rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-cyan-500 focus:outline-none">
+                        <option value="ALL">All Strokes &amp; Events</option>
+                        <option value="Freestyle">Freestyle</option>
+                        <option value="Backstroke">Backstroke</option>
+                        <option value="Breaststroke">Breaststroke</option>
+                        <option value="Butterfly">Butterfly</option>
+                        <option value="Individual Medley">Individual Medley</option>
+                        <option value="Surface Monofin">Surface Monofin</option>
+                        <option value="Bi-Fins">Bi-Fins</option>
+                        <option value="Apnea">Apnea</option>
+                        <option value="Immersion">Immersion</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Progression Chart Card -->
+            <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h4 id="chart-event-title" class="text-base font-extrabold text-slate-900">Time Progression Across Logged Races</h4>
+                        <p id="chart-event-subtitle" class="text-xs text-slate-500">Select an event below to inspect race-by-race timing (lower seconds = faster)</p>
+                    </div>
+                    <select id="chart-event-select" onchange="renderProgressionChart()" class="px-3 py-2 text-xs sm:text-sm font-semibold rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-cyan-500 focus:outline-none">
+                        <option value="">No events logged yet</option>
+                    </select>
+                </div>
+                <div class="w-full h-64 sm:h-72 bg-slate-50/70 rounded-xl border border-slate-200/80 p-2">
+                    <canvas id="progression-canvas"></canvas>
+                </div>
+            </div>
+
+            <!-- Best Time Cards Grid -->
+            <div id="pbs-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TAB 3: TRAINING & MILESTONES                              -->
+        <!-- ========================================================= -->
+        <section id="view-training" class="hidden space-y-6">
+            <!-- Target Meet Countdown Card -->
+            <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+                    <div class="space-y-1.5">
+                        <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-cyan-100 text-cyan-800">
+                            Target Meet Countdown
+                        </span>
+                        <h3 id="target-meet-name" class="text-xl sm:text-2xl font-extrabold text-slate-900">No Target Meet Set</h3>
+                        <p id="target-meet-meta" class="text-xs sm:text-sm text-slate-500">Click "Edit Target Meet" to set your upcoming competition date and venue.</p>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-4">
+                        <div class="bg-navy-900 text-white rounded-2xl px-5 py-3.5 text-center min-w-[130px]">
+                            <div id="target-meet-countdown" class="text-3xl font-extrabold font-mono text-cyan-300">—</div>
+                            <div id="target-meet-countdown-label" class="text-[11px] text-slate-300 mt-0.5">Days Remaining</div>
+                        </div>
+                        <button type="button" onclick="openTargetMeetModal()" class="px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-bold transition">
+                            Edit Target Meet
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Milestones Header & Add Button -->
+            <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                    <div>
+                        <h3 class="text-lg font-extrabold text-slate-900">Training Milestones</h3>
+                        <p class="text-xs text-slate-500">Log endurance breakthroughs, technique goals, and training targets</p>
+                    </div>
+                    <button type="button" onclick="openMilestoneModal()" class="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs sm:text-sm font-bold shadow-sm transition flex items-center gap-1.5 self-start sm:self-auto">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                        </svg>
+                        <span>Add Milestone</span>
+                    </button>
+                </div>
+
+                <div id="milestones-list" class="space-y-3"></div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TAB 4: DRY-LAND WORKOUTS                                  -->
+        <!-- ========================================================= -->
+        <section id="view-dryland" class="hidden space-y-6">
+            <!-- Summary Stats -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
+                    <div class="text-xs font-extrabold uppercase tracking-wider text-orange-600">Total Workouts</div>
+                    <div id="dl-summary-count" class="text-3xl font-extrabold font-mono text-slate-900 mt-1">0</div>
+                    <p class="text-xs text-slate-500 mt-0.5">Logged dry-land sessions</p>
+                </div>
+
+                <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
+                    <div class="text-xs font-extrabold uppercase tracking-wider text-amber-600">Day Streak</div>
+                    <div id="dl-summary-streak" class="text-3xl font-extrabold font-mono text-slate-900 mt-1">0 days</div>
+                    <p class="text-xs text-slate-500 mt-0.5">Consecutive workout days</p>
+                </div>
+
+                <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
+                    <div class="text-xs font-extrabold uppercase tracking-wider text-cyan-700">Total Minutes</div>
+                    <div id="dl-summary-minutes" class="text-3xl font-extrabold font-mono text-slate-900 mt-1">0 mins</div>
+                    <p class="text-xs text-slate-500 mt-0.5">Cumulative dry-land duration</p>
+                </div>
+            </div>
+
+            <!-- Manual Entry Form -->
+            <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm">
+                <div class="pb-3 border-b border-slate-100">
+                    <h3 class="text-lg font-extrabold text-slate-900">Log Day-by-Day Dry-Land Workout</h3>
+                    <p class="text-xs text-slate-500">Manually enter workout name, date, session type, duration, and notes</p>
+                </div>
+
+                <form id="dryland-quick-form" onsubmit="handleQuickDryLandSubmit(event)" class="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3.5 items-end">
+                    <div class="sm:col-span-2 lg:col-span-4">
+                        <label for="dl-name" class="block text-xs font-bold text-slate-700 mb-1">Workout Name *</label>
+                        <input type="text" id="dl-name" required placeholder="e.g., Core Stability & Band Pulls" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-cyan-500 focus:outline-none" />
+                    </div>
+
+                    <div class="lg:col-span-2">
+                        <label for="dl-date" class="block text-xs font-bold text-slate-700 mb-1">Date *</label>
+                        <input type="date" id="dl-date" required class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-cyan-500 focus:outline-none" />
+                    </div>
+
+                    <div class="lg:col-span-2">
+                        <label for="dl-session" class="block text-xs font-bold text-slate-700 mb-1">Session *</label>
+                        <select id="dl-session" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-cyan-500 focus:outline-none">
+                            <option value="Morning">Morning</option>
+                            <option value="Evening">Evening</option>
+                            <option value="Single">Single</option>
+                            <option value="Double">Double</option>
+                        </select>
+                    </div>
+
+                    <div class="lg:col-span-2">
+                        <label for="dl-duration" class="block text-xs font-bold text-slate-700 mb-1">Duration (mins) *</label>
+                        <input type="number" id="dl-duration" required min="1" max="600" placeholder="45" class="w-full px-3 py-2 text-sm font-mono rounded-xl border border-slate-300 focus:ring-2 focus:ring-cyan-500 focus:outline-none" />
+                    </div>
+
+                    <div class="sm:col-span-2 lg:col-span-2">
+                        <button type="submit" class="w-full px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-sm font-bold shadow-sm transition">
+                            + Add Workout
+                        </button>
+                    </div>
+
+                    <div class="sm:col-span-2 lg:col-span-12">
+                        <label for="dl-notes" class="block text-xs font-bold text-slate-700 mb-1">Notes (Optional)</label>
+                        <input type="text" id="dl-notes" placeholder="Sets, reps, exercises, or coaching feedback..." class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-cyan-500 focus:outline-none" />
+                    </div>
+                </form>
+            </div>
+
+            <!-- Search, Filter & Day-by-Day Log -->
+            <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm space-y-4">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                    <div>
+                        <h3 class="text-lg font-extrabold text-slate-900">Day-by-Day Workout Log</h3>
+                        <p class="text-xs text-slate-500">Grouped chronologically by date with edit and delete options</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <input type="text" id="dl-search" oninput="renderDryLand()" placeholder="Search workout or notes..." class="px-3 py-1.5 text-xs sm:text-sm rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-cyan-500 focus:outline-none" />
+                        <select id="dl-session-filter" onchange="renderDryLand()" class="px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-cyan-500 focus:outline-none">
+                            <option value="ALL">All Sessions</option>
+                            <option value="Morning">Morning</option>
+                            <option value="Evening">Evening</option>
+                            <option value="Single">Single</option>
+                            <option value="Double">Double</option>
+                        </select>
+                        <input type="month" id="dl-month-filter" onchange="renderDryLand()" class="px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-cyan-500 focus:outline-none" />
+                    </div>
+                </div>
+
+                <div id="dryland-grouped-list" class="space-y-4"></div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ========================================================= -->
+    <!-- MODAL 1: EDIT SWIMMER PROFILE                             -->
+    <!-- ========================================================= -->
+    <div id="profile-modal" class="fixed inset-0 bg-navy-950/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 space-y-4">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <h3 class="text-lg font-extrabold text-slate-900">Edit Swimmer Profile</h3>
+                <button type="button" onclick="closeModal('profile-modal')" class="p-1 text-slate-400 hover:text-slate-700 rounded-lg">✕</button>
+            </div>
+            <form id="profile-form" onsubmit="handleSaveProfile(event)" class="space-y-3.5">
+                <div>
+                    <label for="prof-name" class="block text-xs font-bold text-slate-700 mb-1">Swimmer Name *</label>
+                    <input type="text" id="prof-name" required placeholder="Enter swimmer name" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-cyan-500 focus:outline-none" />
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="prof-age" class="block text-xs font-bold text-slate-700 mb-1">Age</label>
+                        <input type="number" id="prof-age" min="3" max="99" placeholder="e.g., 10" class="w-full px-3 py-2 text-sm font-mono rounded-xl border border-slate-300 focus:ring-2 focus:ring-cyan-500 focus:outline-none" />
+                    </div>
+                    <div>
+                        <label for="prof-category" class="block text-xs font-bold text-slate-700 mb-1">Age Group / Category</label>
+                        <input type="text" id="prof-category" placeholder="e.g., Group II / U-12" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-cyan-500 focus:outline-none" />
+                    </div>
+                </div>
+                <div>
+                    <label for="prof-club" class="block text-xs font-bold text-slate-700 mb-1">Club / Academy</label>
+                    <input type="text" id="prof-club" placeholder="Enter swimming club or academy" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-cyan-500 focus:outline-none" />
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('profile-modal')" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100">Cancel</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-cyan-600 hover:bg-cyan-700 text-white shadow">Save Profile</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODAL 2: ADD / EDIT RACE RESULT                           -->
+    <!-- ========================================================= -->
+    <div id="race-modal" class="fixed inset-0 bg-navy-950/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 space-y-4 my-auto">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <h3 id="race-modal-title" class="text-lg font-extrabold text-slate-900">Log Race Result</h3>
+                <button type="button" onclick="closeModal('race-modal')" class="p-1 text-slate-400 hover:text-slate-700 rounded-lg">✕</button>
+            </div>
+            <form id="race-form" onsubmit="handleSaveRace(event)" class="space-y-3.5">
+                <input type="hidden" id="race-edit-id" value="" />
+
+                <div>
+                    <label for="race-event-select" class="block text-xs font-bold text-slate-700 mb-1">Event (25m to 100m &amp; Custom) *</label>
+                    <select id="race-event-select" onchange="toggleCustomEventBox()" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-cyan-500 focus:outline-none">
+                        <optgroup label="Swimming — Freestyle">
+                            <option value="Swimming|25m|Freestyle">25m Freestyle</option>
+                            <option value="Swimming|50m|Freestyle">50m Freestyle</option>
+                            <option value="Swimming|100m|Freestyle">100m Freestyle</option>
+                        </optgroup>
+                        <optgroup label="Swimming — Backstroke">
+                            <option value="Swimming|25m|Backstroke">25m Backstroke</option>
+                            <option value="Swimming|50m|Backstroke">50m Backstroke</option>
+                            <option value="Swimming|100m|Backstroke">100m Backstroke</option>
+                        </optgroup>
+                        <optgroup label="Swimming — Breaststroke">
+                            <option value="Swimming|25m|Breaststroke">25m Breaststroke</option>
+                            <option value="Swimming|50m|Breaststroke">50m Breaststroke</option>
+                            <option value="Swimming|100m|Breaststroke">100m Breaststroke</option>
+                        </optgroup>
+                        <optgroup label="Swimming — Butterfly">
+                            <option value="Swimming|25m|Butterfly">25m Butterfly</option>
+                            <option value="Swimming|50m|Butterfly">50m Butterfly</option>
+                            <option value="Swimming|100m|Butterfly">100m Butterfly</option>
+                        </optgroup>
+                        <optgroup label="Swimming — Individual Medley">
+                            <option value="Swimming|100m|Individual Medley">100m Individual Medley</option>
+                        </optgroup>
+                        <optgroup label="Finswimming — Surface Monofin">
+                            <option value="Finswimming|25m|Surface Monofin">25m Surface Monofin</option>
+                            <option value="Finswimming|50m|Surface Monofin">50m Surface Monofin</option>
+                            <option value="Finswimming|100m|Surface Monofin">100m Surface Monofin</option>
+                        </optgroup>
+                        <optgroup label="Finswimming — Bi-Fins">
+                            <option value="Finswimming|25m|Bi-Fins">25m Bi-Fins</option>
+                            <option value="Finswimming|50m|Bi-Fins">50m Bi-Fins</option>
+                            <option value="Finswimming|100m|Bi-Fins">100m Bi-Fins</option>
+                        </optgroup>
+                        <optgroup label="Finswimming — Apnea">
+                            <option value="Finswimming|25m|Apnea">25m Apnea</option>
+                            <option value="Finswimming|50m|Apnea">50m Apnea</option>
+                        </optgroup>
+                        <optgroup label="Finswimming — Immersion">
+                            <option value="Finswimming|100m|Immersion">100m Immersion</option>
+                        </optgroup>
+                        <optgroup label="Custom">
+                            <option value="CUSTOM">Custom Event</option>
+                        </optgroup>
+                    </select>
+                </div>
+
+                <!-- Custom Event Inputs -->
+                <div id="custom-event-box" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                    <div>
+                        <label for="custom-discipline" class="block text-[11px] font-bold text-slate-700 mb-1">Discipline *</label>
+                        <select id="custom-discipline" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white">
+                            <option value="Swimming">Swimming</option>
+                            <option value="Finswimming">Finswimming</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="custom-distance" class="block text-[11px] font-bold text-slate-700 mb-1">Distance *</label>
+                        <input type="text" id="custom-distance" placeholder="e.g., 200m" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white" />
+                    </div>
+                    <div>
+                        <label for="custom-stroke" class="block text-[11px] font-bold text-slate-700 mb-1">Stroke / Event *</label>
+                        <input type="text" id="custom-stroke" placeholder="e.g., Relay" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white" />
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="race-meet" class="block text-xs font-bold text-slate-700 mb-1">Meet Name *</label>
+                        <input type="text" id="race-meet" required placeholder="e.g., State Championship" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-cyan-500 focus:outline-none" />
+                    </div>
+                    <div>
+                        <label for="race-date" class="block text-xs font-bold text-slate-700 mb-1">Date *</label>
+                        <input type="date" id="race-date" required class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-cyan-500 focus:outline-none" />
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="race-time" class="block text-xs font-bold text-slate-700 mb-1">Swimmer Time (mm:ss.cc or ss.cc) *</label>
+                        <input type="text" id="race-time" required oninput="updateGoldGapPreview()" placeholder="e.g., 32.45 or 01:09.80" class="w-full px-3 py-2 text-sm font-mono rounded-xl border border-slate-300 focus:ring-2 focus:ring-cyan-500 focus:outline-none" />
+                    </div>
+                    <div>
+                        <label for="race-medal" class="block text-xs font-bold text-slate-700 mb-1">Medal / Placement *</label>
+                        <select id="race-medal" onchange="toggleGoldWinnerBox()" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-cyan-500 focus:outline-none">
+                            <option value="Gold">Gold</option>
+                            <option value="Silver">Silver</option>
+                            <option value="Bronze">Bronze</option>
+                            <option value="No Medal / Finalist / Heat">No Medal / Finalist / Heat</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Gold Medal Winner Timing (Shown for Silver, Bronze, or No Medal) -->
+                <div id="gold-winner-box" class="hidden p-3.5 rounded-xl bg-amber-50 border border-amber-300 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <label for="race-gold-time" class="text-xs font-extrabold text-amber-900">Gold Medal Winner Timing (mm:ss.cc or ss.cc)</label>
+                        <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-amber-200 text-amber-950">Gold Benchmark</span>
+                    </div>
+                    <div class="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                        <input type="text" id="race-gold-time" oninput="updateGoldGapPreview()" placeholder="e.g., 31.21 or 01:07.50" class="w-full sm:w-44 px-3 py-2 text-sm font-mono rounded-xl border border-amber-300 bg-white focus:ring-2 focus:ring-amber-500 focus:outline-none" />
+                        <div id="gold-gap-preview" class="text-xs font-bold text-amber-900">Enter Gold time to compute gap</div>
+                    </div>
+                </div>
+
+                <div>
+                    <label for="race-notes" class="block text-xs font-bold text-slate-700 mb-1">Notes</label>
+                    <textarea id="race-notes" rows="2" placeholder="Start reaction, turns, split notes..." class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-cyan-500 focus:outline-none"></textarea>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('race-modal')" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100">Cancel</button>
+                    <button type="submit" id="race-submit-btn" class="px-4 py-2 rounded-xl text-xs font-bold bg-cyan-600 hover:bg-cyan-700 text-white shadow">Save Race</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODAL 3: EDIT TARGET MEET COUNTDOWN                       -->
+    <!-- ========================================================= -->
+    <div id="target-meet-modal" class="fixed inset-0 bg-navy-950/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 space-y-4">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <h3 class="text-lg font-extrabold text-slate-900">Edit Target Meet</h3>
+                <button type="button" onclick="closeModal('target-meet-modal')" class="p-1 text-slate-400 hover:text-slate-700 rounded-lg">✕</button>
+            </div>
+            <form id="target-meet-form" onsubmit="handleSaveTargetMeet(event)" class="space-y-3.5">
+                <div>
+                    <label for="tm-name" class="block text-xs font-bold text-slate-700 mb-1">Target Competition Name *</label>
+                    <input type="text" id="tm-name" required placeholder="e.g., National Finswimming Championship" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-cyan-500 focus:outline-none" />
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="tm-date" class="block text-xs font-bold text-slate-700 mb-1">Meet Date *</label>
+                        <input type="date" id="tm-date" required class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-cyan-500 focus:outline-none" />
+                    </div>
+                    <div>
+                        <label for="tm-venue" class="block text-xs font-bold text-slate-700 mb-1">Venue / City</label>
+                        <input type="text" id="tm-venue" placeholder="e.g., Pune" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-cyan-500 focus:outline-none" />
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('target-meet-modal')" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100">Cancel</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-cyan-600 hover:bg-cyan-700 text-white shadow">Save Target Meet</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODAL 4: ADD / EDIT MILESTONE                             -->
+    <!-- ========================================================= -->
+    <div id="milestone-modal" class="fixed inset-0 bg-navy-950/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 space-y-4">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <h3 id="milestone-modal-title" class="text-lg font-extrabold text-slate-900">Add Milestone</h3>
+                <button type="button" onclick="closeModal('milestone-modal')" class="p-1 text-slate-400 hover:text-slate-700 rounded-lg">✕</button>
+            </div>
+            <form id="milestone-form" onsubmit="handleSaveMilestone(event)" class="space-y-3.5">
+                <input type="hidden" id="ms-edit-id" value="" />
+                <div>
+                    <label for="ms-title" class="block text-xs font-bold text-slate-700 mb-1">Milestone Title *</label>
+                    <input type="text" id="ms-title" required placeholder="e.g., Completed 2.5 km Continuous Swim" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-cyan-500 focus:outline-none" />
+                </div>
+                <div>
+                    <label for="ms-date" class="block text-xs font-bold text-slate-700 mb-1">Date *</label>
+                    <input type="date" id="ms-date" required class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-cyan-500 focus:outline-none" />
+                </div>
+                <div>
+                    <label for="ms-notes" class="block text-xs font-bold text-slate-700 mb-1">Details / Notes</label>
+                    <textarea id="ms-notes" rows="2" placeholder="Optional details about this achievement..." class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-cyan-500 focus:outline-none"></textarea>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('milestone-modal')" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100">Cancel</button>
+                    <button type="submit" id="ms-submit-btn" class="px-4 py-2 rounded-xl text-xs font-bold bg-cyan-600 hover:bg-cyan-700 text-white shadow">Save Milestone</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODAL 5: EDIT DRY-LAND WORKOUT                            -->
+    <!-- ========================================================= -->
+    <div id="dryland-edit-modal" class="fixed inset-0 bg-navy-950/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 space-y-4">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <h3 class="text-lg font-extrabold text-slate-900">Edit Dry-Land Workout</h3>
+                <button type="button" onclick="closeModal('dryland-edit-modal')" class="p-1 text-slate-400 hover:text-slate-700 rounded-lg">✕</button>
+            </div>
+            <form id="dryland-edit-form" onsubmit="handleUpdateDryLand(event)" class="space-y-3.5">
+                <input type="hidden" id="dl-edit-id" value="" />
+                <div>
+                    <label for="dl-edit-name" class="block text-xs font-bold text-slate-700 mb-1">Workout Name *</label>
+                    <input type="text" id="dl-edit-name" required class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-cyan-500 focus:outline-none" />
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="dl-edit-date" class="block text-xs font-bold text-slate-700 mb-1">Date *</label>
+                        <input type="date" id="dl-edit-date" required class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-cyan-500 focus:outline-none" />
+                    </div>
+                    <div>
+                        <label for="dl-edit-duration" class="block text-xs font-bold text-slate-700 mb-1">Duration (mins) *</label>
+                        <input type="number" id="dl-edit-duration" required min="1" max="600" class="w-full px-3 py-2 text-sm font-mono rounded-xl border border-slate-300 focus:ring-2 focus:ring-cyan-500 focus:outline-none" />
+                    </div>
+                </div>
+                <div>
+                    <label for="dl-edit-session" class="block text-xs font-bold text-slate-700 mb-1">Session *</label>
+                    <select id="dl-edit-session" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-cyan-500 focus:outline-none">
+                        <option value="Morning">Morning</option>
+                        <option value="Evening">Evening</option>
+                        <option value="Single">Single</option>
+                        <option value="Double">Double</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="dl-edit-notes" class="block text-xs font-bold text-slate-700 mb-1">Notes</label>
+                    <textarea id="dl-edit-notes" rows="2" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-cyan-500 focus:outline-none"></textarea>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('dryland-edit-modal')" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100">Cancel</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-orange-500 hover:bg-orange-600 text-white shadow">Update Workout</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODAL 6: CONFIRMATION DIALOG (NO WINDOW.CONFIRM)          -->
+    <!-- ========================================================= -->
+    <div id="confirm-modal" class="fixed inset-0 bg-navy-950/75 backdrop-blur-sm z-[60] hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-100 space-y-4">
+            <h3 id="confirm-title" class="text-lg font-extrabold text-slate-900">Confirm Action</h3>
+            <p id="confirm-message" class="text-sm text-slate-600">Are you sure?</p>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="closeModal('confirm-modal')" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100">Cancel</button>
+                <button type="button" id="confirm-action-btn" class="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shadow">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODAL 7: SELECTIVE PDF EXPORT OPTIONS                     -->
+    <!-- ========================================================= -->
+    <div id="pdf-export-modal" class="fixed inset-0 bg-navy-950/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 space-y-4 my-auto">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div>
+                    <h3 class="text-lg font-extrabold text-slate-900">Download PDF Report</h3>
+                    <p class="text-xs text-slate-500">Select sections and optional filters to include in your PDF</p>
+                </div>
+                <button type="button" onclick="closeModal('pdf-export-modal')" class="p-1 text-slate-400 hover:text-slate-700 rounded-lg">✕</button>
+            </div>
+
+            <form id="pdf-export-form" onsubmit="handleGeneratePdfReport(event)" class="space-y-4">
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Sections to Include</span>
+                        <div class="flex items-center gap-2 text-xs font-bold">
+                            <button type="button" onclick="setAllPdfSections(true)" class="text-cyan-700 hover:underline">Select All</button>
+                            <span class="text-slate-300">|</span>
+                            <button type="button" onclick="setAllPdfSections(false)" class="text-slate-500 hover:underline">Clear</button>
+                        </div>
+                    </div>
+
+                    <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs sm:text-sm font-semibold text-slate-800">
+                        <input type="checkbox" id="pdf-sec-profile" checked class="w-4 h-4 rounded text-cyan-600 focus:ring-cyan-500" />
+                        <span>Swimmer Profile &amp; Summary Stats</span>
+                    </label>
+
+                    <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs sm:text-sm font-semibold text-slate-800">
+                        <input type="checkbox" id="pdf-sec-medals" checked class="w-4 h-4 rounded text-cyan-600 focus:ring-cyan-500" />
+                        <span>Medal Tally &amp; Competition Log</span>
+                    </label>
+
+                    <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs sm:text-sm font-semibold text-slate-800">
+                        <input type="checkbox" id="pdf-sec-pbs" checked class="w-4 h-4 rounded text-cyan-600 focus:ring-cyan-500" />
+                        <span>Personal Bests &amp; Gold Time Benchmarks</span>
+                    </label>
+
+                    <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs sm:text-sm font-semibold text-slate-800">
+                        <input type="checkbox" id="pdf-sec-dryland" checked class="w-4 h-4 rounded text-cyan-600 focus:ring-cyan-500" />
+                        <span>Day-by-Day Dry-Land Workouts</span>
+                    </label>
+
+                    <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs sm:text-sm font-semibold text-slate-800">
+                        <input type="checkbox" id="pdf-sec-milestones" checked class="w-4 h-4 rounded text-cyan-600 focus:ring-cyan-500" />
+                        <span>Training Milestones</span>
+                    </label>
+                </div>
+
+                <div class="pt-2 border-t border-slate-100 space-y-3">
+                    <span class="block text-xs font-extrabold uppercase tracking-wider text-slate-500">Optional Filters</span>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                            <label for="pdf-filter-from" class="block text-[11px] font-bold text-slate-700 mb-1">From Date</label>
+                            <input type="date" id="pdf-filter-from" class="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 focus:ring-2 focus:ring-cyan-500 focus:outline-none" />
+                        </div>
+                        <div>
+                            <label for="pdf-filter-to" class="block text-[11px] font-bold text-slate-700 mb-1">To Date</label>
+                            <input type="date" id="pdf-filter-to" class="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 focus:ring-2 focus:ring-cyan-500 focus:outline-none" />
+                        </div>
+                        <div>
+                            <label for="pdf-filter-discipline" class="block text-[11px] font-bold text-slate-700 mb-1">Discipline</label>
+                            <select id="pdf-filter-discipline" class="w-full px-2.5 py-1.5 text-xs font-semibold rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-cyan-500 focus:outline-none">
+                                <option value="ALL">All Disciplines</option>
+                                <option value="Swimming">Swimming</option>
+                                <option value="Finswimming">Finswimming</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('pdf-export-modal')" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100">Cancel</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow">Generate &amp; Save PDF</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Dedicated Print / PDF Report Container -->
+    <div id="pdf-report-container" aria-hidden="true"></div>
+
+    <script>
+        // =========================================================
+        // STORAGE KEY, BLANK STATE & SAFE IN-MEMORY FALLBACK
+        // =========================================================
+        const STORAGE_KEY = 'swim_finswim_tracker_state_v1';
+        let memoryFallbackState = null;
+
+        function getBlankState() {
+            return {
+                profile: {
+                    name: '',
+                    age: '',
+                    category: '',
+                    club: ''
+                },
+                races: [],
+                milestones: [],
+                dryLandWorkouts: [],
+                targetMeet: {
+                    name: '',
+                    date: '',
+                    venue: ''
+                }
+            };
+        }
+
+        function loadAppState() {
+            const blank = getBlankState();
+            try {
+                const raw = window.localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && typeof parsed === 'object') {
+                        return {
+                            profile: { ...blank.profile, ...(parsed.profile || {}) },
+                            races: Array.isArray(parsed.races) ? parsed.races : [],
+                            milestones: Array.isArray(parsed.milestones) ? parsed.milestones : [],
+                            dryLandWorkouts: Array.isArray(parsed.dryLandWorkouts) ? parsed.dryLandWorkouts : [],
+                            targetMeet: { ...blank.targetMeet, ...(parsed.targetMeet || {}) }
+                        };
+                    }
+                }
+            } catch (err) {
+                console.warn('localStorage unavailable on load, using safe in-memory fallback:', err);
+            }
+            return memoryFallbackState ? JSON.parse(JSON.stringify(memoryFallbackState)) : blank;
+        }
+
+        function saveAppState() {
+            memoryFallbackState = JSON.parse(JSON.stringify(appState));
+            try {
+                window.localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            } catch (err) {
+                console.warn('localStorage write failed, kept in memory fallback:', err);
+                showToast('Saved in session memory (browser storage restricted).', 'info');
+            }
+        }
+
+        let appState = loadAppState();
+        let activeTab = 'medals';
+        let selectedChartEventKey = '';
+        let pendingConfirmCallback = null;
+
+        // =========================================================
+        // UTILITIES: ESCAPING, TOASTS, MODALS, TIME & DATE PARSING
+        // =========================================================
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+
+            const colors = {
+                success: 'bg-emerald-900 text-emerald-50 border-emerald-700',
+                error: 'bg-rose-900 text-rose-50 border-rose-700',
+                info: 'bg-navy-900 text-slate-100 border-slate-700'
+            };
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto border rounded-xl px-4 py-3 text-xs sm:text-sm font-semibold shadow-xl transition-all ${colors[type] || colors.info}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(6px)';
+                setTimeout(() => toast.remove(), 220);
+            }, 3000);
+        }
+
+        function openModal(id) {
+            const el = document.getElementById(id);
+            if (el) {
+                el.classList.remove('hidden');
+                el.classList.add('flex');
+            }
+        }
+
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            if (el) {
+                el.classList.add('hidden');
+                el.classList.remove('flex');
+            }
+        }
+
+        function openConfirmModal(title, message, onConfirm) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            pendingConfirmCallback = onConfirm;
+            const btn = document.getElementById('confirm-action-btn');
+            btn.onclick = () => {
+                const cb = pendingConfirmCallback;
+                pendingConfirmCallback = null;
+                closeModal('confirm-modal');
+                if (typeof cb === 'function') cb();
+            };
+            openModal('confirm-modal');
+        }
+
+        function parseTimeToSeconds(timeStr) {
+            if (!timeStr) return NaN;
+            const cleaned = String(timeStr).trim();
+            if (!cleaned) return NaN;
+
+            if (cleaned.includes(':')) {
+                const parts = cleaned.split(':');
+                if (parts.length !== 2) return NaN;
+                const mins = parseFloat(parts[0]);
+                const secs = parseFloat(parts[1]);
+                if (!isFinite(mins) || !isFinite(secs) || mins < 0 || secs < 0) return NaN;
+                return mins * 60 + secs;
+            }
+            const totalSecs = parseFloat(cleaned);
+            return isFinite(totalSecs) && totalSecs >= 0 ? totalSecs : NaN;
+        }
+
+        function formatSecondsToTime(totalSeconds) {
+            if (!isFinite(totalSeconds) || totalSeconds < 0) return '0.00';
+            const roundedHundredths = Math.round(totalSeconds * 100);
+            const wholeSecs = Math.floor(roundedHundredths / 100);
+            const hundredths = roundedHundredths % 100;
+            const cc = String(hundredths).padStart(2, '0');
+
+            if (wholeSecs >= 60) {
+                const mins = Math.floor(wholeSecs / 60);
+                const remSecs = wholeSecs % 60;
+                const mm = String(mins).padStart(2, '0');
+                const ss = String(remSecs).padStart(2, '0');
+                return `${mm}:${ss}.${cc}`;
+            }
+            return `${wholeSecs}.${cc}`;
+        }
+
+        function computeGapToGold(swimmerTimeStr, goldWinnerTimeStr) {
+            const swimSec = parseTimeToSeconds(swimmerTimeStr);
+            const goldSec = parseTimeToSeconds(goldWinnerTimeStr);
+            if (!isFinite(swimSec) || !isFinite(goldSec)) return null;
+
+            const diff = swimSec - goldSec;
+            if (Math.abs(diff) < 0.005) {
+                return 'Tied with Gold (0.00s)';
+            }
+            if (diff > 0) {
+                return `+${diff.toFixed(2)}s behind Gold`;
+            }
+            return `${Math.abs(diff).toFixed(2)}s ahead of Gold`;
+        }
+
+        function formatReadableDate(isoDateStr) {
+            if (!isoDateStr) return '';
+            const parts = isoDateStr.split('-');
+            if (parts.length === 3) {
+                const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+                if (!isNaN(d.getTime())) {
+                    return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+                }
+            }
+            const fallback = new Date(isoDateStr);
+            return isNaN(fallback.getTime()) ? isoDateStr : fallback.toLocaleDateString();
+        }
+
+        // =========================================================
+        // NAVIGATION TABS
+        // =========================================================
+        function switchTab(tabName) {
+            activeTab = tabName;
+            const tabs = ['medals', 'pbs', 'training', 'dryland'];
+            tabs.forEach(t => {
+                const view = document.getElementById(`view-${t}`);
+                const btn = document.getElementById(`tab-btn-${t}`);
+                if (t === tabName) {
+                    view.classList.remove('hidden');
+                    btn.classList.add('tab-active');
+                    btn.classList.remove('text-slate-300');
+                } else {
+                    view.classList.add('hidden');
+                    btn.classList.remove('tab-active');
+                    btn.classList.add('text-slate-300');
+                }
+            });
+
+            if (tabName === 'pbs') {
+                renderProgressionChart();
+            }
+        }
+
+        // =========================================================
+        // PROFILE & SUMMARY STATS
+        // =========================================================
+        function openProfileModal() {
+            const p = appState.profile || {};
+            document.getElementById('prof-name').value = p.name || '';
+            document.getElementById('prof-age').value = p.age || '';
+            document.getElementById('prof-category').value = p.category || '';
+            document.getElementById('prof-club').value = p.club || '';
+            openModal('profile-modal');
+        }
+
+        function handleSaveProfile(e) {
+            e.preventDefault();
+            appState.profile = {
+                name: document.getElementById('prof-name').value.trim(),
+                age: document.getElementById('prof-age').value.trim(),
+                category: document.getElementById('prof-category').value.trim(),
+                club: document.getElementById('prof-club').value.trim()
+            };
+            saveAppState();
+            closeModal('profile-modal');
+            renderProfileAndStats();
+            showToast('Swimmer profile updated.', 'success');
+        }
+
+        function computeDryLandStreak() {
+            const workouts = appState.dryLandWorkouts || [];
+            if (workouts.length === 0) return 0;
+
+            const uniqueDates = Array.from(new Set(workouts.map(w => w.date).filter(Boolean))).sort().reverse();
+            if (uniqueDates.length === 0) return 0;
+
+            const today = new Date();
+            const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+            const yest = new Date(today);
+            yest.setDate(yest.getDate() - 1);
+            const yestIso = `${yest.getFullYear()}-${String(yest.getMonth() + 1).padStart(2, '0')}-${String(yest.getDate()).padStart(2, '0')}`;
+
+            if (uniqueDates[0] !== todayIso && uniqueDates[0] !== yestIso) {
+                return 0;
+            }
+
+            let streak = 1;
+            const anchorParts = uniqueDates[0].split('-');
+            let expected = new Date(Number(anchorParts[0]), Number(anchorParts[1]) - 1, Number(anchorParts[2]));
+
+            for (let i = 1; i < uniqueDates.length; i++) {
+                expected.setDate(expected.getDate() - 1);
+                const expStr = `${expected.getFullYear()}-${String(expected.getMonth() + 1).padStart(2, '0')}-${String(expected.getDate()).padStart(2, '0')}`;
+                if (uniqueDates[i] === expStr) {
+                    streak++;
+                } else {
+                    break;
+                }
+            }
+            return streak;
+        }
+
+        function renderProfileAndStats() {
+            const p = appState.profile || {};
+            document.getElementById('profile-name-display').textContent = p.name && p.name.trim() ? p.name.trim() : 'Swimmer Name Not Set';
+            document.getElementById('profile-age-badge').textContent = p.age ? `Age: ${p.age}` : 'Age: —';
+            document.getElementById('profile-category-badge').textContent = p.category && p.category.trim() ? p.category.trim() : 'Category Not Set';
+
+            const clubEl = document.getElementById('profile-club-display');
+            const clubSpan = clubEl.querySelector('span');
+            if (clubSpan) {
+                clubSpan.textContent = p.club && p.club.trim() ? p.club.trim() : 'Club / Academy not set';
+            }
+
+            let gold = 0, silver = 0, bronze = 0;
+            const meetSet = new Set();
+            (appState.races || []).forEach(r => {
+                if (r.medal === 'Gold') gold++;
+                else if (r.medal === 'Silver') silver++;
+                else if (r.medal === 'Bronze') bronze++;
+                if (r.meetName && r.meetName.trim()) {
+                    meetSet.add(r.meetName.trim().toLowerCase());
+                }
+            });
+
+            const totalMedals = gold + silver + bronze;
+            const pbs = getPersonalBestsList();
+            const streak = computeDryLandStreak();
+
+            document.getElementById('stat-total-medals').textContent = totalMedals;
+            document.getElementById('stat-medal-breakdown').textContent = `${gold}G · ${silver}S · ${bronze}B`;
+            document.getElementById('stat-total-pbs').textContent = pbs.length;
+            document.getElementById('stat-total-meets').textContent = meetSet.size;
+            document.getElementById('stat-dryland-streak').textContent = `${streak}d`;
+
+            document.getElementById('tally-gold').textContent = gold;
+            document.getElementById('tally-silver').textContent = silver;
+            document.getElementById('tally-bronze').textContent = bronze;
+        }
+
+        // =========================================================
+        // RACES, MEDALS & GOLD BENCHMARK LOGIC
+        // =========================================================
+        function toggleCustomEventBox() {
+            const val = document.getElementById('race-event-select').value;
+            const box = document.getElementById('custom-event-box');
+            if (val === 'CUSTOM') {
+                box.classList.remove('hidden');
+                box.classList.add('grid');
+            } else {
+                box.classList.add('hidden');
+                box.classList.remove('grid');
+            }
+        }
+
+        function toggleGoldWinnerBox() {
+            const medal = document.getElementById('race-medal').value;
+            const box = document.getElementById('gold-winner-box');
+            if (medal === 'Gold') {
+                box.classList.add('hidden');
+            } else {
+                box.classList.remove('hidden');
+                updateGoldGapPreview();
+            }
+        }
+
+        function updateGoldGapPreview() {
+            const medal = document.getElementById('race-medal').value;
+            const previewEl = document.getElementById('gold-gap-preview');
+            if (!previewEl || medal === 'Gold') return;
+
+            const swimStr = document.getElementById('race-time').value.trim();
+            const goldStr = document.getElementById('race-gold-time').value.trim();
+
+            if (!goldStr) {
+                previewEl.textContent = 'Enter Gold time to compute gap';
+                return;
+            }
+            if (!swimStr) {
+                previewEl.textContent = 'Enter swimmer time to compute gap';
+                return;
+            }
+            const gap = computeGapToGold(swimStr, goldStr);
+            previewEl.textContent = gap ? `Difference: ${gap}` : 'Check time format (mm:ss.cc or ss.cc)';
+        }
+
+        function openRaceModal(editId = '') {
+            document.getElementById('race-edit-id').value = editId;
+            const titleEl = document.getElementById('race-modal-title');
+            const submitBtn = document.getElementById('race-submit-btn');
+
+            if (editId) {
+                const race = (appState.races || []).find(r => r.id === editId);
+                if (!race) return;
+
+                titleEl.textContent = 'Edit Race Result';
+                submitBtn.textContent = 'Update Race';
+
+                document.getElementById('race-meet').value = race.meetName || '';
+                document.getElementById('race-date').value = race.date || '';
+                document.getElementById('race-time').value = race.time || '';
+                document.getElementById('race-medal').value = race.medal || 'Gold';
+                document.getElementById('race-gold-time').value = race.goldWinnerTime || '';
+                document.getElementById('race-notes').value = race.notes || '';
+
+                const selectEl = document.getElementById('race-event-select');
+                const combo = `${race.discipline}|${race.distance}|${race.stroke}`;
+                const matched = Array.from(selectEl.options).some(opt => opt.value === combo);
+
+                if (matched) {
+                    selectEl.value = combo;
+                    toggleCustomEventBox();
+                } else {
+                    selectEl.value = 'CUSTOM';
+                    toggleCustomEventBox();
+                    document.getElementById('custom-discipline').value = race.discipline || 'Swimming';
+                    document.getElementById('custom-distance').value = race.distance || '';
+                    document.getElementById('custom-stroke').value = race.stroke || '';
+                }
+                toggleGoldWinnerBox();
+            } else {
+                titleEl.textContent = 'Log Race Result';
+                submitBtn.textContent = 'Save Race';
+                document.getElementById('race-form').reset();
+                const today = new Date();
+                document.getElementById('race-date').value = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+                document.getElementById('race-event-select').value = 'Swimming|50m|Freestyle';
+                document.getElementById('race-medal').value = 'Gold';
+                document.getElementById('race-gold-time').value = '';
+                toggleCustomEventBox();
+                toggleGoldWinnerBox();
+            }
+
+            openModal('race-modal');
+        }
+
+        function handleSaveRace(e) {
+            e.preventDefault();
+
+            const editId = document.getElementById('race-edit-id').value;
+            const selectVal = document.getElementById('race-event-select').value;
+
+            let discipline, distance, stroke;
+            if (selectVal === 'CUSTOM') {
+                discipline = document.getElementById('custom-discipline').value;
+                distance = document.getElementById('custom-distance').value.trim();
+                stroke = document.getElementById('custom-stroke').value.trim();
+                if (!distance || !stroke) {
+                    showToast('Please enter both distance and stroke/event for a custom event.', 'error');
+                    return;
+                }
+            } else {
+                const parts = selectVal.split('|');
+                discipline = parts[0];
+                distance = parts[1];
+                stroke = parts[2];
+            }
+
+            const meetName = document.getElementById('race-meet').value.trim();
+            const date = document.getElementById('race-date').value;
+            const rawTime = document.getElementById('race-time').value.trim();
+            const medal = document.getElementById('race-medal').value;
+            const rawGoldTime = document.getElementById('race-gold-time').value.trim();
+            const notes = document.getElementById('race-notes').value.trim();
+
+            const swimSeconds = parseTimeToSeconds(rawTime);
+            if (!isFinite(swimSeconds)) {
+                showToast('Please enter a valid swimmer time (e.g., 32.45 or 01:09.80).', 'error');
+                return;
+            }
+            const formattedSwimTime = formatSecondsToTime(swimSeconds);
+
+            let goldWinnerTime = '';
+            if (medal !== 'Gold' && rawGoldTime) {
+                const goldSeconds = parseTimeToSeconds(rawGoldTime);
+                if (!isFinite(goldSeconds)) {
+                    showToast('Please enter a valid Gold Medal Winner time (e.g., 31.20 or 01:07.50).', 'error');
+                    return;
+                }
+                goldWinnerTime = formatSecondsToTime(goldSeconds);
+            }
+
+            if (editId) {
+                const idx = appState.races.findIndex(r => r.id === editId);
+                if (idx !== -1) {
+                    appState.races[idx] = {
+                        ...appState.races[idx],
+                        discipline,
+                        distance,
+                        stroke,
+                        meetName,
+                        date,
+                        time: formattedSwimTime,
+                        medal,
+                        goldWinnerTime,
+                        notes
+                    };
+                }
+                saveAppState();
+                closeModal('race-modal');
+                renderAll();
+                showToast('Race result updated.', 'success');
+            } else {
+                appState.races.push({
+                    id: 'race_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                    discipline,
+                    distance,
+                    stroke,
+                    meetName,
+                    date,
+                    time: formattedSwimTime,
+                    medal,
+                    goldWinnerTime,
+                    notes
+                });
+                saveAppState();
+                closeModal('race-modal');
+                renderAll();
+                showToast('Race result saved.', 'success');
+            }
+        }
+
+        function deleteRace(id) {
+            openConfirmModal(
+                'Delete Race Result',
+                'Are you sure you want to delete this race entry?',
+                () => {
+                    appState.races = (appState.races || []).filter(r => r.id !== id);
+                    saveAppState();
+                    renderAll();
+                    showToast('Race result deleted.', 'info');
+                }
+            );
+        }
+
+        function populateEventFilterDropdown() {
+            const select = document.getElementById('filter-event');
+            if (!select) return;
+            const currentVal = select.value;
+
+            const eventKeys = new Set();
+            (appState.races || []).forEach(r => {
+                eventKeys.add(`${r.distance} ${r.stroke} (${r.discipline})`);
+            });
+
+            const sorted = Array.from(eventKeys).sort();
+            select.innerHTML = `<option value="ALL">All Events</option>` +
+                sorted.map(ev => `<option value="${escapeHtml(ev)}">${escapeHtml(ev)}</option>`).join('');
+
+            if (Array.from(select.options).some(o => o.value === currentVal)) {
+                select.value = currentVal;
+            } else {
+                select.value = 'ALL';
+            }
+        }
+
+        function renderMedalsAndMeets() {
+            populateEventFilterDropdown();
+
+            const grid = document.getElementById('races-grid');
+            const races = appState.races || [];
+
+            if (races.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full bg-white rounded-2xl p-10 border border-dashed border-slate-300 text-center space-y-3">
+                        <h4 class="text-base font-extrabold text-slate-800">No Races Logged Yet</h4>
+                        <p class="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">Click <strong>+ Log Race</strong> to record your first swimming or finswimming event, medal placement, or Gold Medal Winner timing.</p>
+                        <button type="button" onclick="openRaceModal()" class="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs sm:text-sm font-bold shadow-sm transition">
+                            + Log First Race
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            const medalFilter = document.getElementById('filter-medal').value;
+            const eventFilter = document.getElementById('filter-event').value;
+            const searchQuery = (document.getElementById('filter-race-search').value || '').trim().toLowerCase();
+
+            const pbIdSet = new Set(getPersonalBestsList().map(pb => pb.bestRace.id));
+
+            const filtered = [...races]
+                .sort((a, b) => new Date(b.date) - new Date(a.date))
+                .filter(r => {
+                    const matchMedal = medalFilter === 'ALL' || r.medal === medalFilter;
+                    const evLabel = `${r.distance} ${r.stroke} (${r.discipline})`;
+                    const matchEvent = eventFilter === 'ALL' || evLabel === eventFilter;
+                    const matchSearch = !searchQuery ||
+                        (r.meetName && r.meetName.toLowerCase().includes(searchQuery)) ||
+                        (r.stroke && r.stroke.toLowerCase().includes(searchQuery)) ||
+                        (r.distance && r.distance.toLowerCase().includes(searchQuery)) ||
+                        (r.notes && r.notes.toLowerCase().includes(searchQuery));
+                    return matchMedal && matchEvent && matchSearch;
+                });
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full bg-white rounded-2xl p-8 border border-slate-200 text-center text-xs sm:text-sm text-slate-500">
+                        No races match the selected filters.
+                    </div>
+                `;
+                return;
+            }
+
+            grid.innerHTML = filtered.map(r => {
+                let badgeClass = 'bg-slate-100 text-slate-700 border-slate-200';
+                if (r.medal === 'Gold') badgeClass = 'medal-gold border-amber-300';
+                else if (r.medal === 'Silver') badgeClass = 'medal-silver border-slate-300';
+                else if (r.medal === 'Bronze') badgeClass = 'medal-bronze border-orange-700';
+
+                const isPb = pbIdSet.has(r.id);
+                const showGoldBenchmark = r.medal !== 'Gold' && r.goldWinnerTime;
+                const gapText = showGoldBenchmark ? computeGapToGold(r.time, r.goldWinnerTime) : null;
+
+                return `
+                    <article class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:shadow-md transition flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between gap-2 mb-3">
+                                <span class="px-2.5 py-1 rounded-lg text-xs font-extrabold border ${badgeClass}">
+                                    ${escapeHtml(r.medal)}
+                                </span>
+                                <div class="flex items-center gap-1">
+                                    <button type="button" onclick="openRaceModal('${escapeHtml(r.id)}')" title="Edit Race" class="px-2 py-1 rounded-lg text-xs font-bold text-cyan-700 hover:bg-cyan-50 transition">
+                                        Edit
+                                    </button>
+                                    <button type="button" onclick="deleteRace('${escapeHtml(r.id)}')" title="Delete Race" class="px-2 py-1 rounded-lg text-xs font-bold text-rose-600 hover:bg-rose-50 transition">
+                                        Delete
+                                    </button>
+                                </div>
+                            </div>
+
+                            <h4 class="font-extrabold text-slate-900 text-base leading-snug">${escapeHtml(r.meetName)}</h4>
+                            <p class="text-xs text-slate-500 mt-1">${escapeHtml(formatReadableDate(r.date))}</p>
+
+                            <div class="mt-4 bg-slate-50 rounded-xl p-3 border border-slate-100 flex items-center justify-between gap-2">
+                                <div>
+                                    <div class="text-[11px] font-bold uppercase tracking-wider text-cyan-700">${escapeHtml(r.discipline)}</div>
+                                    <div class="text-sm font-extrabold text-slate-800">${escapeHtml(r.distance)} ${escapeHtml(r.stroke)}</div>
+                                </div>
+                                <div class="text-right">
+                                    <div class="text-lg font-extrabold font-mono text-navy-900">${escapeHtml(r.time)}</div>
+                                    ${isPb ? `<span class="inline-block bg-emerald-100 text-emerald-800 text-[10px] font-extrabold px-1.5 py-0.5 rounded uppercase">Personal Best</span>` : ''}
+                                </div>
+                            </div>
+
+                            ${showGoldBenchmark ? `
+                                <div class="mt-2.5 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-1.5">
+                                    <span class="text-xs font-bold text-amber-950">Gold Winner: <span class="font-mono">${escapeHtml(r.goldWinnerTime)}</span></span>
+                                    ${gapText ? `<span class="text-[11px] font-extrabold font-mono px-2 py-0.5 rounded bg-amber-200/80 text-amber-950">${escapeHtml(gapText)}</span>` : ''}
+                                </div>
+                            ` : ''}
+                        </div>
+
+                        ${r.notes ? `<p class="text-xs text-slate-600 mt-3 pt-3 border-t border-slate-100 italic">"${escapeHtml(r.notes)}"</p>` : ''}
+                    </article>
+                `;
+            }).join('');
+        }
+
+        // =========================================================
+        // PERSONAL BESTS & PROGRESSION CHART
+        // =========================================================
+        function getPersonalBestsList() {
+            const grouped = new Map();
+
+            (appState.races || []).forEach(r => {
+                const sec = parseTimeToSeconds(r.time);
+                if (!isFinite(sec)) return;
+                const key = `${r.discipline}||${r.distance}||${r.stroke}`;
+                if (!grouped.has(key)) {
+                    grouped.set(key, {
+                        key,
+                        discipline: r.discipline,
+                        distance: r.distance,
+                        stroke: r.stroke,
+                        eventLabel: `${r.distance} ${r.stroke}`,
+                        attempts: []
+                    });
+                }
+                grouped.get(key).attempts.push({ race: r, sec });
+            });
+
+            const results = [];
+            grouped.forEach(item => {
+                const sortedByTime = [...item.attempts].sort((a, b) => a.sec - b.sec);
+                const sortedByDate = [...item.attempts].sort((a, b) => new Date(a.race.date) - new Date(b.race.date));
+                const best = sortedByTime[0];
+                results.push({
+                    key: item.key,
+                    discipline: item.discipline,
+                    distance: item.distance,
+                    stroke: item.stroke,
+                    eventLabel: item.eventLabel,
+                    bestSec: best.sec,
+                    bestRace: best.race,
+                    chronological: sortedByDate
+                });
+            });
+
+            return results.sort((a, b) => a.eventLabel.localeCompare(b.eventLabel));
+        }
+
+        function handlePbFilterChange() {
+            renderPersonalBests();
+            renderProgressionChart();
+        }
+
+        function renderPersonalBests() {
+            const discFilter = document.getElementById('pb-discipline-filter').value;
+            const strokeFilter = document.getElementById('pb-stroke-filter').value;
+            const allPbs = getPersonalBestsList();
+
+            const filtered = allPbs.filter(pb => {
+                const matchDisc = discFilter === 'ALL' || pb.discipline === discFilter;
+                const matchStroke = strokeFilter === 'ALL' || pb.stroke === strokeFilter;
+                return matchDisc && matchStroke;
+            });
+
+            // Update chart event dropdown
+            const chartSelect = document.getElementById('chart-event-select');
+            if (filtered.length === 0) {
+                chartSelect.innerHTML = `<option value="">No events available</option>`;
+                selectedChartEventKey = '';
+            } else {
+                const prevKey = selectedChartEventKey || chartSelect.value;
+                chartSelect.innerHTML = filtered.map(pb =>
+                    `<option value="${escapeHtml(pb.key)}">${escapeHtml(pb.eventLabel)} (${escapeHtml(pb.discipline)})</option>`
+                ).join('');
+
+                if (filtered.some(pb => pb.key === prevKey)) {
+                    chartSelect.value = prevKey;
+                    selectedChartEventKey = prevKey;
+                } else {
+                    selectedChartEventKey = filtered[0].key;
+                    chartSelect.value = selectedChartEventKey;
+                }
+            }
+
+            const grid = document.getElementById('pbs-grid');
+            if (filtered.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full bg-white rounded-2xl p-8 border border-dashed border-slate-300 text-center text-xs sm:text-sm text-slate-500">
+                        No Personal Bests recorded for the selected filters yet.
+                    </div>
+                `;
+                return;
+            }
+
+            grid.innerHTML = filtered.map(pb => {
+                const br = pb.bestRace;
+                const firstSec = pb.chronological[0].sec;
+                const drop = firstSec - pb.bestSec;
+                const improvementBadge = drop > 0.009
+                    ? `<span class="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-lg">-${drop.toFixed(2)}s improved</span>`
+                    : `<span class="text-xs font-semibold text-slate-400">Best Recorded</span>`;
+
+                const showGold = br.medal !== 'Gold' && br.goldWinnerTime;
+                const gap = showGold ? computeGapToGold(br.time, br.goldWinnerTime) : null;
+
+                return `
+                    <article class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:border-cyan-400 transition flex flex-col justify-between">
+                        <div onclick="selectEventForChart('${escapeHtml(pb.key)}')" class="cursor-pointer">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-[11px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md ${pb.discipline === 'Finswimming' ? 'bg-cyan-100 text-cyan-800' : 'bg-blue-100 text-blue-800'}">
+                                    ${escapeHtml(pb.discipline)}
+                                </span>
+                                ${improvementBadge}
+                            </div>
+                            <h5 class="text-base font-extrabold text-slate-900 mt-2.5">${escapeHtml(pb.eventLabel)}</h5>
+                            <div class="mt-2 flex items-baseline justify-between gap-2">
+                                <div class="text-3xl font-extrabold font-mono text-navy-900">${escapeHtml(br.time)}</div>
+                                <span class="text-xs text-slate-500">${escapeHtml(formatReadableDate(br.date))}</span>
+                            </div>
+                            <p class="text-xs text-slate-500 mt-1.5 truncate">${escapeHtml(br.meetName)}</p>
+                            ${showGold ? `
+                                <div class="mt-2.5 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 flex items-center justify-between gap-1 text-[11px] text-amber-950">
+                                    <span class="font-bold">Gold: <span class="font-mono">${escapeHtml(br.goldWinnerTime)}</span></span>
+                                    ${gap ? `<span class="font-mono font-extrabold">${escapeHtml(gap)}</span>` : ''}
+                                </div>
+                            ` : ''}
+                        </div>
+                        <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs">
+                            <button type="button" onclick="selectEventForChart('${escapeHtml(pb.key)}')" class="text-cyan-700 font-bold hover:underline">Plot on Chart</button>
+                            <button type="button" onclick="openRaceModal('${escapeHtml(br.id)}')" class="text-slate-600 hover:text-cyan-700 font-bold">Edit Race</button>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        function selectEventForChart(key) {
+            selectedChartEventKey = key;
+            const sel = document.getElementById('chart-event-select');
+            if (sel) sel.value = key;
+            renderProgressionChart();
+            document.getElementById('progression-canvas').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        function renderProgressionChart() {
+            const canvas = document.getElementById('progression-canvas');
+            if (!canvas) return;
+            const parent = canvas.parentElement;
+            const width = Math.max(280, parent.clientWidth - 16);
+            const height = Math.max(200, parent.clientHeight - 16);
+
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = width * dpr;
+            canvas.height = height * dpr;
+            canvas.style.height = `${height}px`;
+
+            const ctx = canvas.getContext('2d');
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.clearRect(0, 0, width, height);
+
+            const chartSelect = document.getElementById('chart-event-select');
+            const key = chartSelect ? chartSelect.value : '';
+            selectedChartEventKey = key;
+
+            const allPbs = getPersonalBestsList();
+            const eventObj = allPbs.find(p => p.key === key);
+
+            const titleEl = document.getElementById('chart-event-title');
+            const subEl = document.getElementById('chart-event-subtitle');
+
+            if (!eventObj || eventObj.chronological.length === 0) {
+                titleEl.textContent = 'Time Progression Across Logged Races';
+                subEl.textContent = 'Log races to visualize timing trends over time';
+                ctx.fillStyle = '#64748b';
+                ctx.font = '600 13px Inter, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('No race progression data to display yet.', width / 2, height / 2);
+                return;
+            }
+
+            titleEl.textContent = `${eventObj.eventLabel} (${eventObj.discipline}) — Progression`;
+            subEl.textContent = `Personal Best: ${eventObj.bestRace.time} across ${eventObj.chronological.length} logged race(s)`;
+
+            const points = eventObj.chronological;
+            const padLeft = 56;
+            const padRight = 24;
+            const padTop = 26;
+            const padBottom = 42;
+            const plotW = Math.max(40, width - padLeft - padRight);
+            const plotH = Math.max(40, height - padTop - padBottom);
+
+            const secs = points.map(p => p.sec);
+            let minSec = Math.min(...secs);
+            let maxSec = Math.max(...secs);
+            if (Math.abs(maxSec - minSec) < 0.1) {
+                minSec = Math.max(0, minSec - 0.5);
+                maxSec = maxSec + 0.5;
+            } else {
+                const margin = (maxSec - minSec) * 0.15;
+                minSec = Math.max(0, minSec - margin);
+                maxSec = maxSec + margin;
+            }
+
+            // Grid lines & Y-axis labels
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 1;
+            ctx.fillStyle = '#475569';
+            ctx.font = '600 11px JetBrains Mono, monospace';
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'middle';
+
+            const steps = 4;
+            for (let i = 0; i <= steps; i++) {
+                const ratio = i / steps;
+                const y = padTop + ratio * plotH;
+                const val = minSec + ratio * (maxSec - minSec);
+                ctx.beginPath();
+                ctx.moveTo(padLeft, y);
+                ctx.lineTo(padLeft + plotW, y);
+                ctx.stroke();
+                ctx.fillText(`${val.toFixed(1)}s`, padLeft - 8, y);
+            }
+
+            // Compute coordinates
+            const coords = points.map((pt, idx) => {
+                const x = points.length === 1
+                    ? padLeft + plotW / 2
+                    : padLeft + (idx / (points.length - 1)) * plotW;
+                const y = padTop + ((pt.sec - minSec) / (maxSec - minSec)) * plotH;
+                return { x, y, pt };
+            });
+
+            // Line path
+            ctx.strokeStyle = '#0284c7';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            coords.forEach((c, idx) => {
+                if (idx === 0) ctx.moveTo(c.x, c.y);
+                else ctx.lineTo(c.x, c.y);
+            });
+            ctx.stroke();
+
+            // Data points & labels
+            coords.forEach(c => {
+                const isBest = c.pt.race.id === eventObj.bestRace.id;
+                ctx.fillStyle = isBest ? '#059669' : '#0284c7';
+                ctx.beginPath();
+                ctx.arc(c.x, c.y, isBest ? 5.5 : 4, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#0f172a';
+                ctx.font = '700 11px JetBrains Mono, monospace';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'bottom';
+                ctx.fillText(c.pt.race.time, c.x, c.y - 8);
+
+                ctx.fillStyle = '#64748b';
+                ctx.font = '600 10px Inter, sans-serif';
+                ctx.textBaseline = 'top';
+                const shortDate = formatReadableDate(c.pt.race.date);
+                ctx.fillText(shortDate, c.x, padTop + plotH + 8);
+            });
+        }
+
+        // =========================================================
+        // TRAINING & MILESTONES
+        // =========================================================
+        function openTargetMeetModal() {
+            const tm = appState.targetMeet || {};
+            document.getElementById('tm-name').value = tm.name || '';
+            document.getElementById('tm-date').value = tm.date || '';
+            document.getElementById('tm-venue').value = tm.venue || '';
+            openModal('target-meet-modal');
+        }
+
+        function handleSaveTargetMeet(e) {
+            e.preventDefault();
+            appState.targetMeet = {
+                name: document.getElementById('tm-name').value.trim(),
+                date: document.getElementById('tm-date').value,
+                venue: document.getElementById('tm-venue').value.trim()
+            };
+            saveAppState();
+            closeModal('target-meet-modal');
+            renderTrainingAndMilestones();
+            showToast('Target meet updated.', 'success');
+        }
+
+        function openMilestoneModal(editId = '') {
+            document.getElementById('ms-edit-id').value = editId;
+            const titleEl = document.getElementById('milestone-modal-title');
+            const submitBtn = document.getElementById('ms-submit-btn');
+
+            if (editId) {
+                const ms = (appState.milestones || []).find(m => m.id === editId);
+                if (!ms) return;
+                titleEl.textContent = 'Edit Milestone';
+                submitBtn.textContent = 'Update Milestone';
+                document.getElementById('ms-title').value = ms.title || '';
+                document.getElementById('ms-date').value = ms.date || '';
+                document.getElementById('ms-notes').value = ms.notes || '';
+            } else {
+                titleEl.textContent = 'Add Milestone';
+                submitBtn.textContent = 'Save Milestone';
+                document.getElementById('milestone-form').reset();
+                const today = new Date();
+                document.getElementById('ms-date').value = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+            }
+
+            openModal('milestone-modal');
+        }
+
+        function handleSaveMilestone(e) {
+            e.preventDefault();
+            const editId = document.getElementById('ms-edit-id').value;
+            const title = document.getElementById('ms-title').value.trim();
+            const date = document.getElementById('ms-date').value;
+            const notes = document.getElementById('ms-notes').value.trim();
+
+            if (editId) {
+                const idx = appState.milestones.findIndex(m => m.id === editId);
+                if (idx !== -1) {
+                    appState.milestones[idx] = {
+                        ...appState.milestones[idx],
+                        title,
+                        date,
+                        notes
+                    };
+                }
+                showToast('Milestone updated.', 'success');
+            } else {
+                appState.milestones.push({
+                    id: 'ms_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                    title,
+                    date,
+                    notes
+                });
+                showToast('Milestone added.', 'success');
+            }
+
+            saveAppState();
+            closeModal('milestone-modal');
+            renderTrainingAndMilestones();
+        }
+
+        function deleteMilestone(id) {
+            openConfirmModal(
+                'Delete Milestone',
+                'Are you sure you want to delete this training milestone?',
+                () => {
+                    appState.milestones = (appState.milestones || []).filter(m => m.id !== id);
+                    saveAppState();
+                    renderTrainingAndMilestones();
+                    showToast('Milestone deleted.', 'info');
+                }
+            );
+        }
+
+        function renderTrainingAndMilestones() {
+            const tm = appState.targetMeet || {};
+            const nameEl = document.getElementById('target-meet-name');
+            const metaEl = document.getElementById('target-meet-meta');
+            const countEl = document.getElementById('target-meet-countdown');
+            const labelEl = document.getElementById('target-meet-countdown-label');
+
+            if (tm.name && tm.date) {
+                nameEl.textContent = tm.name;
+                metaEl.textContent = `Date: ${formatReadableDate(tm.date)}${tm.venue ? ` · Venue: ${tm.venue}` : ''}`;
+
+                const parts = tm.date.split('-');
+                const targetDt = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+                const now = new Date();
+                const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                const diffDays = Math.round((targetDt - todayMidnight) / (1000 * 60 * 60 * 24));
+
+                if (diffDays > 0) {
+                    countEl.textContent = String(diffDays);
+                    labelEl.textContent = diffDays === 1 ? 'Day Remaining' : 'Days Remaining';
+                } else if (diffDays === 0) {
+                    countEl.textContent = '0';
+                    labelEl.textContent = 'Meet Day Today';
+                } else {
+                    countEl.textContent = String(Math.abs(diffDays));
+                    labelEl.textContent = 'Days Ago';
+                }
+            } else {
+                nameEl.textContent = 'No Target Meet Set';
+                metaEl.textContent = 'Click "Edit Target Meet" to set your upcoming competition date and venue.';
+                countEl.textContent = '—';
+                labelEl.textContent = 'Days Remaining';
+            }
+
+            const listEl = document.getElementById('milestones-list');
+            const milestones = appState.milestones || [];
+
+            if (milestones.length === 0) {
+                listEl.innerHTML = `
+                    <div class="p-8 rounded-xl border border-dashed border-slate-300 text-center text-xs sm:text-sm text-slate-500">
+                        No training milestones logged yet. Click <strong>Add Milestone</strong> to track breakthroughs.
+                    </div>
+                `;
+                return;
+            }
+
+            const sorted = [...milestones].sort((a, b) => new Date(b.date) - new Date(a.date));
+            listEl.innerHTML = sorted.map(m => `
+                <div class="p-4 rounded-xl border border-slate-200/80 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="space-y-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="text-xs font-bold px-2.5 py-0.5 rounded-md bg-cyan-100 text-cyan-800">${escapeHtml(formatReadableDate(m.date))}</span>
+                            <h4 class="text-sm sm:text-base font-extrabold text-slate-900">${escapeHtml(m.title)}</h4>
+                        </div>
+                        ${m.notes ? `<p class="text-xs text-slate-600">${escapeHtml(m.notes)}</p>` : ''}
+                    </div>
+                    <div class="flex items-center gap-1 self-end sm:self-center shrink-0">
+                        <button type="button" onclick="openMilestoneModal('${escapeHtml(m.id)}')" class="px-2.5 py-1 rounded-lg text-xs font-bold text-cyan-700 hover:bg-cyan-50 transition">
+                            Edit
+                        </button>
+                        <button type="button" onclick="deleteMilestone('${escapeHtml(m.id)}')" class="px-2.5 py-1 rounded-lg text-xs font-bold text-rose-600 hover:bg-rose-50 transition">
+                            Delete
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // =========================================================
+        // DAY-BY-DAY DRY-LAND WORKOUTS
+        // =========================================================
+        function handleQuickDryLandSubmit(e) {
+            e.preventDefault();
+            const workoutName = document.getElementById('dl-name').value.trim();
+            const date = document.getElementById('dl-date').value;
+            const session = document.getElementById('dl-session').value;
+            const duration = parseInt(document.getElementById('dl-duration').value, 10) || 0;
+            const notes = document.getElementById('dl-notes').value.trim();
+
+            if (!workoutName || !date || duration <= 0) {
+                showToast('Please enter a valid workout name, date, and duration.', 'error');
+                return;
+            }
+
+            appState.dryLandWorkouts.push({
+                id: 'dl_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                workoutName,
+                date,
+                session,
+                duration,
+                notes
+            });
+
+            saveAppState();
+            document.getElementById('dl-name').value = '';
+            document.getElementById('dl-duration').value = '';
+            document.getElementById('dl-notes').value = '';
+            renderProfileAndStats();
+            renderDryLand();
+            showToast('Dry-land workout added.', 'success');
+        }
+
+        function openDryLandEditModal(id) {
+            const w = (appState.dryLandWorkouts || []).find(item => item.id === id);
+            if (!w) return;
+            document.getElementById('dl-edit-id').value = w.id;
+            document.getElementById('dl-edit-name').value = w.workoutName || '';
+            document.getElementById('dl-edit-date').value = w.date || '';
+            document.getElementById('dl-edit-session').value = w.session || 'Morning';
+            document.getElementById('dl-edit-duration').value = w.duration || '';
+            document.getElementById('dl-edit-notes').value = w.notes || '';
+            openModal('dryland-edit-modal');
+        }
+
+        function handleUpdateDryLand(e) {
+            e.preventDefault();
+            const id = document.getElementById('dl-edit-id').value;
+            const workoutName = document.getElementById('dl-edit-name').value.trim();
+            const date = document.getElementById('dl-edit-date').value;
+            const session = document.getElementById('dl-edit-session').value;
+            const duration = parseInt(document.getElementById('dl-edit-duration').value, 10) || 0;
+            const notes = document.getElementById('dl-edit-notes').value.trim();
+
+            const idx = (appState.dryLandWorkouts || []).findIndex(w => w.id === id);
+            if (idx !== -1) {
+                appState.dryLandWorkouts[idx] = {
+                    ...appState.dryLandWorkouts[idx],
+                    workoutName,
+                    date,
+                    session,
+                    duration,
+                    notes
+                };
+                saveAppState();
+                closeModal('dryland-edit-modal');
+                renderProfileAndStats();
+                renderDryLand();
+                showToast('Dry-land workout updated.', 'success');
+            }
+        }
+
+        function deleteDryLandWorkout(id) {
+            openConfirmModal(
+                'Delete Dry-Land Workout',
+                'Are you sure you want to delete this workout entry?',
+                () => {
+                    appState.dryLandWorkouts = (appState.dryLandWorkouts || []).filter(w => w.id !== id);
+                    saveAppState();
+                    renderProfileAndStats();
+                    renderDryLand();
+                    showToast('Dry-land workout deleted.', 'info');
+                }
+            );
+        }
+
+        function renderDryLand() {
+            const workouts = appState.dryLandWorkouts || [];
+            const totalMinutes = workouts.reduce((sum, w) => sum + (Number(w.duration) || 0), 0);
+            const streak = computeDryLandStreak();
+
+            document.getElementById('dl-summary-count').textContent = workouts.length;
+            document.getElementById('dl-summary-streak').textContent = `${streak} ${streak === 1 ? 'day' : 'days'}`;
+            document.getElementById('dl-summary-minutes').textContent = `${totalMinutes} mins`;
+
+            const listEl = document.getElementById('dryland-grouped-list');
+            if (workouts.length === 0) {
+                listEl.innerHTML = `
+                    <div class="p-8 rounded-xl border border-dashed border-slate-300 text-center text-xs sm:text-sm text-slate-500">
+                        No dry-land workouts logged yet. Use the form above to manually log daily sessions.
+                    </div>
+                `;
+                return;
+            }
+
+            const search = (document.getElementById('dl-search').value || '').trim().toLowerCase();
+            const sessionFilter = document.getElementById('dl-session-filter').value;
+            const monthFilter = document.getElementById('dl-month-filter').value;
+
+            const filtered = [...workouts]
+                .sort((a, b) => new Date(b.date) - new Date(a.date))
+                .filter(w => {
+                    const matchSearch = !search ||
+                        (w.workoutName && w.workoutName.toLowerCase().includes(search)) ||
+                        (w.notes && w.notes.toLowerCase().includes(search));
+                    const matchSession = sessionFilter === 'ALL' || w.session === sessionFilter;
+                    const matchMonth = !monthFilter || (w.date && w.date.startsWith(monthFilter));
+                    return matchSearch && matchSession && matchMonth;
+                });
+
+            if (filtered.length === 0) {
+                listEl.innerHTML = `
+                    <div class="p-6 rounded-xl border border-slate-200 bg-slate-50 text-center text-xs sm:text-sm text-slate-500">
+                        No dry-land workouts match your current search or filter.
+                    </div>
+                `;
+                return;
+            }
+
+            const grouped = new Map();
+            filtered.forEach(w => {
+                const key = w.date || 'Unscheduled';
+                if (!grouped.has(key)) grouped.set(key, []);
+                grouped.get(key).push(w);
+            });
+
+            listEl.innerHTML = Array.from(grouped.entries()).map(([dateKey, items]) => {
+                const dayMins = items.reduce((acc, item) => acc + (Number(item.duration) || 0), 0);
+                return `
+                    <div class="rounded-2xl border border-slate-200/90 overflow-hidden bg-white">
+                        <div class="bg-slate-100/90 px-4 py-2.5 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs sm:text-sm font-extrabold text-slate-900">${escapeHtml(formatReadableDate(dateKey))}</span>
+                            <span class="text-xs font-bold text-slate-600">${items.length} session(s) · <span class="font-mono text-cyan-800">${dayMins} mins</span></span>
+                        </div>
+                        <div class="divide-y divide-slate-100">
+                            ${items.map(w => `
+                                <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70 transition">
+                                    <div class="space-y-1">
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <h5 class="text-sm sm:text-base font-extrabold text-slate-900">${escapeHtml(w.workoutName)}</h5>
+                                            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200">${escapeHtml(w.session)}</span>
+                                            <span class="text-xs font-mono font-bold px-2 py-0.5 rounded-md bg-cyan-50 text-cyan-800 border border-cyan-200">${escapeHtml(String(w.duration))} mins</span>
+                                        </div>
+                                        ${w.notes ? `<p class="text-xs text-slate-600">${escapeHtml(w.notes)}</p>` : ''}
+                                    </div>
+                                    <div class="flex items-center gap-1 self-end sm:self-center shrink-0">
+                                        <button type="button" onclick="openDryLandEditModal('${escapeHtml(w.id)}')" class="px-2.5 py-1 rounded-lg text-xs font-bold text-cyan-700 hover:bg-cyan-50 transition">
+                                            Edit
+                                        </button>
+                                        <button type="button" onclick="deleteDryLandWorkout('${escapeHtml(w.id)}')" class="px-2.5 py-1 rounded-lg text-xs font-bold text-rose-600 hover:bg-rose-50 transition">
+                                            Delete
+                                        </button>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // =========================================================
+        // JSON BACKUP EXPORT & IMPORT
+        // =========================================================
+        function handleExportJson() {
+            const payload = JSON.stringify(appState, null, 2);
+            const blob = new Blob([payload], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const today = new Date().toISOString().split('T')[0];
+            a.href = url;
+            a.download = `swim-finswim-tracker-backup-${today}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('JSON backup exported.', 'success');
+        }
+
+        function triggerJsonImport() {
+            const input = document.getElementById('json-import-input');
+            if (input) {
+                input.value = '';
+                input.click();
+            }
+        }
+
+        function handleImportJson(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = () => {
+                try {
+                    const parsed = JSON.parse(String(reader.result || ''));
+                    if (!parsed || typeof parsed !== 'object') {
+                        showToast('Invalid JSON backup file.', 'error');
+                        return;
+                    }
+                    const blank = getBlankState();
+                    appState = {
+                        profile: { ...blank.profile, ...(parsed.profile || {}) },
+                        races: Array.isArray(parsed.races) ? parsed.races : [],
+                        milestones: Array.isArray(parsed.milestones) ? parsed.milestones : [],
+                        dryLandWorkouts: Array.isArray(parsed.dryLandWorkouts) ? parsed.dryLandWorkouts : [],
+                        targetMeet: { ...blank.targetMeet, ...(parsed.targetMeet || {}) }
+                    };
+                    saveAppState();
+                    renderAll();
+                    showToast('JSON backup imported successfully.', 'success');
+                } catch (err) {
+                    showToast('Could not parse JSON file.', 'error');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // =========================================================
+        // SELECTIVE PDF EXPORT & PRINT REPORT GENERATOR
+        // =========================================================
+        function openPdfExportModal() {
+            setAllPdfSections(true);
+            document.getElementById('pdf-filter-from').value = '';
+            document.getElementById('pdf-filter-to').value = '';
+            document.getElementById('pdf-filter-discipline').value = 'ALL';
+            openModal('pdf-export-modal');
+        }
+
+        function setAllPdfSections(checked) {
+            ['pdf-sec-profile', 'pdf-sec-medals', 'pdf-sec-pbs', 'pdf-sec-dryland', 'pdf-sec-milestones'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.checked = checked;
+            });
+        }
+
+        function isDateInRange(isoDate, fromDate, toDate) {
+            if (!isoDate) return !fromDate && !toDate;
+            if (fromDate && isoDate < fromDate) return false;
+            if (toDate && isoDate > toDate) return false;
+            return true;
+        }
+
+        function handleGeneratePdfReport(e) {
+            e.preventDefault();
+
+            const includeProfile = document.getElementById('pdf-sec-profile').checked;
+            const includeMedals = document.getElementById('pdf-sec-medals').checked;
+            const includePbs = document.getElementById('pdf-sec-pbs').checked;
+            const includeDryland = document.getElementById('pdf-sec-dryland').checked;
+            const includeMilestones = document.getElementById('pdf-sec-milestones').checked;
+
+            if (!includeProfile && !includeMedals && !includePbs && !includeDryland && !includeMilestones) {
+                showToast('Please select at least one section to include in the PDF.', 'error');
+                return;
+            }
+
+            const fromDate = document.getElementById('pdf-filter-from').value;
+            const toDate = document.getElementById('pdf-filter-to').value;
+            const disciplineFilter = document.getElementById('pdf-filter-discipline').value;
+
+            const p = appState.profile || {};
+            const swimmerTitle = p.name && p.name.trim() ? p.name.trim() : 'Swimmer Report';
+
+            const filteredRaces = [...(appState.races || [])]
+                .sort((a, b) => new Date(b.date) - new Date(a.date))
+                .filter(r => {
+                    const matchDisc = disciplineFilter === 'ALL' || r.discipline === disciplineFilter;
+                    return matchDisc && isDateInRange(r.date, fromDate, toDate);
+                });
+
+            const filteredDryland = [...(appState.dryLandWorkouts || [])]
+                .sort((a, b) => new Date(b.date) - new Date(a.date))
+                .filter(w => isDateInRange(w.date, fromDate, toDate));
+
+            const filteredMilestones = [...(appState.milestones || [])]
+                .sort((a, b) => new Date(b.date) - new Date(a.date))
+                .filter(m => isDateInRange(m.date, fromDate, toDate));
+
+            const pbsList = getPersonalBestsList().filter(pb => {
+                const matchDisc = disciplineFilter === 'ALL' || pb.discipline === disciplineFilter;
+                return matchDisc && isDateInRange(pb.bestRace.date, fromDate, toDate);
+            });
+
+            let htmlParts = [];
+            const generatedOn = new Date().toLocaleString();
+            const filterSummary = [
+                disciplineFilter !== 'ALL' ? `Discipline: ${disciplineFilter}` : 'All Disciplines',
+                fromDate ? `From: ${formatReadableDate(fromDate)}` : null,
+                toDate ? `To: ${formatReadableDate(toDate)}` : null
+            ].filter(Boolean).join(' · ');
+
+            htmlParts.push(`
+                <div style="border-bottom: 2px solid #0f172a; padding-bottom: 10px; margin-bottom: 18px;">
+                    <h1 style="font-size: 20px; font-weight: 800; margin: 0 0 4px 0; color: #0f172a;">${escapeHtml(swimmerTitle)} — Swim &amp; Finswim Report</h1>
+                    <p style="font-size: 11px; color: #475569; margin: 0;">Generated: ${escapeHtml(generatedOn)} · ${escapeHtml(filterSummary)}</p>
+                </div>
+            `);
+
+            if (includeProfile) {
+                let g = 0, s = 0, b = 0;
+                const meets = new Set();
+                (appState.races || []).forEach(r => {
+                    if (r.medal === 'Gold') g++;
+                    else if (r.medal === 'Silver') s++;
+                    else if (r.medal === 'Bronze') b++;
+                    if (r.meetName) meets.add(r.meetName.trim().toLowerCase());
+                });
+                const streakDays = computeDryLandStreak();
+
+                htmlParts.push(`
+                    <section class="pdf-section">
+                        <h2 style="font-size: 14px; font-weight: 800; margin: 0 0 8px 0; color: #0f172a;">1. Swimmer Profile &amp; Summary Stats</h2>
+                        <table class="pdf-table">
+                            <tbody>
+                                <tr>
+                                    <th>Swimmer Name</th>
+                                    <td>${escapeHtml(p.name || 'Not Set')}</td>
+                                    <th>Age / Category</th>
+                                    <td>${escapeHtml(p.age ? 'Age ' + p.age : '—')} / ${escapeHtml(p.category || 'Not Set')}</td>
+                                </tr>
+                                <tr>
+                                    <th>Club / Academy</th>
+                                    <td>${escapeHtml(p.club || 'Not Set')}</td>
+                                    <th>Medals (G / S / B)</th>
+                                    <td>${g + s + b} Total (${g} Gold · ${s} Silver · ${b} Bronze)</td>
+                                </tr>
+                                <tr>
+                                    <th>Meets Attended</th>
+                                    <td>${meets.size}</td>
+                                    <th>Personal Bests / Dry-Land Streak</th>
+                                    <td>${getPersonalBestsList().length} Events · ${streakDays}d Streak</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </section>
+                `);
+            }
+
+            if (includeMedals) {
+                let fg = 0, fs = 0, fb = 0;
+                filteredRaces.forEach(r => {
+                    if (r.medal === 'Gold') fg++;
+                    else if (r.medal === 'Silver') fs++;
+                    else if (r.medal === 'Bronze') fb++;
+                });
+
+                const rowsHtml = filteredRaces.length > 0
+                    ? filteredRaces.map(r => {
+                        const showGold = r.medal !== 'Gold' && r.goldWinnerTime;
+                        const gap = showGold ? computeGapToGold(r.time, r.goldWinnerTime) : '—';
+                        return `
+                            <tr>
+                                <td>${escapeHtml(formatReadableDate(r.date))}</td>
+                                <td>${escapeHtml(r.meetName)}</td>
+                                <td>${escapeHtml(r.distance)} ${escapeHtml(r.stroke)} (${escapeHtml(r.discipline)})</td>
+                                <td>${escapeHtml(r.time)}</td>
+                                <td>${escapeHtml(r.medal)}</td>
+                                <td>${showGold ? escapeHtml(r.goldWinnerTime) : '—'}</td>
+                                <td>${showGold && gap ? escapeHtml(gap) : '—'}</td>
+                            </tr>
+                        `;
+                    }).join('')
+                    : `<tr><td colspan="7" style="text-align:center; color:#64748b;">No competition results match the selected criteria.</td></tr>`;
+
+                htmlParts.push(`
+                    <section class="pdf-section">
+                        <h2 style="font-size: 14px; font-weight: 800; margin: 0 0 6px 0; color: #0f172a;">2. Medal Tally &amp; Competition Log</h2>
+                        <p style="font-size: 11px; margin: 0 0 8px 0; color: #334155;">Filtered Tally: <strong>${fg + fs + fb} Medals</strong> (${fg} Gold, ${fs} Silver, ${fb} Bronze) across ${filteredRaces.length} race(s)</p>
+                        <table class="pdf-table">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Meet</th>
+                                    <th>Event</th>
+                                    <th>Swimmer Time</th>
+                                    <th>Placement</th>
+                                    <th>Gold Winner Time</th>
+                                    <th>Gap to Gold</th>
+                                </tr>
+                            </thead>
+                            <tbody>${rowsHtml}</tbody>
+                        </table>
+                    </section>
+                `);
+            }
+
+            if (includePbs) {
+                const pbRows = pbsList.length > 0
+                    ? pbsList.map(pb => {
+                        const br = pb.bestRace;
+                        const showGold = br.medal !== 'Gold' && br.goldWinnerTime;
+                        const gap = showGold ? computeGapToGold(br.time, br.goldWinnerTime) : '—';
+                        return `
+                            <tr>
+                                <td>${escapeHtml(pb.eventLabel)}</td>
+                                <td>${escapeHtml(pb.discipline)}</td>
+                                <td><strong>${escapeHtml(br.time)}</strong></td>
+                                <td>${escapeHtml(br.meetName)} (${escapeHtml(formatReadableDate(br.date))})</td>
+                                <td>${showGold ? escapeHtml(br.goldWinnerTime) : '—'}</td>
+                                <td>${showGold && gap ? escapeHtml(gap) : '—'}</td>
+                            </tr>
+                        `;
+                    }).join('')
+                    : `<tr><td colspan="6" style="text-align:center; color:#64748b;">No Personal Bests match the selected criteria.</td></tr>`;
+
+                htmlParts.push(`
+                    <section class="pdf-section">
+                        <h2 style="font-size: 14px; font-weight: 800; margin: 0 0 8px 0; color: #0f172a;">3. Personal Bests &amp; Gold Time Benchmarks</h2>
+                        <table class="pdf-table">
+                            <thead>
+                                <tr>
+                                    <th>Event</th>
+                                    <th>Discipline</th>
+                                    <th>Best Time</th>
+                                    <th>Meet &amp; Date</th>
+                                    <th>Gold Winner Time</th>
+                                    <th>Gap to Gold</th>
+                                </tr>
+                            </thead>
+                            <tbody>${pbRows}</tbody>
+                        </table>
+                    </section>
+                `);
+            }
+
+            if (includeDryland) {
+                const totalMins = filteredDryland.reduce((sum, w) => sum + (Number(w.duration) || 0), 0);
+                const dlRows = filteredDryland.length > 0
+                    ? filteredDryland.map(w => `
+                        <tr>
+                            <td>${escapeHtml(formatReadableDate(w.date))}</td>
+                            <td><strong>${escapeHtml(w.workoutName)}</strong></td>
+                            <td>${escapeHtml(w.session)}</td>
+                            <td>${escapeHtml(String(w.duration))} mins</td>
+                            <td>${escapeHtml(w.notes || '—')}</td>
+                        </tr>
+                    `).join('')
+                    : `<tr><td colspan="5" style="text-align:center; color:#64748b;">No dry-land workouts match the selected date range.</td></tr>`;
+
+                htmlParts.push(`
+                    <section class="pdf-section">
+                        <h2 style="font-size: 14px; font-weight: 800; margin: 0 0 6px 0; color: #0f172a;">4. Day-by-Day Dry-Land Workouts</h2>
+                        <p style="font-size: 11px; margin: 0 0 8px 0; color: #334155;">Sessions: <strong>${filteredDryland.length}</strong> · Total Duration: <strong>${totalMins} mins</strong></p>
+                        <table class="pdf-table">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Workout Name</th>
+                                    <th>Session</th>
+                                    <th>Duration</th>
+                                    <th>Notes</th>
+                                </tr>
+                            </thead>
+                            <tbody>${dlRows}</tbody>
+                        </table>
+                    </section>
+                `);
+            }
+
+            if (includeMilestones) {
+                const msRows = filteredMilestones.length > 0
+                    ? filteredMilestones.map(m => `
+                        <tr>
+                            <td>${escapeHtml(formatReadableDate(m.date))}</td>
+                            <td><strong>${escapeHtml(m.title)}</strong></td>
+                            <td>${escapeHtml(m.notes || '—')}</td>
+                        </tr>
+                    `).join('')
+                    : `<tr><td colspan="3" style="text-align:center; color:#64748b;">No training milestones match the selected date range.</td></tr>`;
+
+                htmlParts.push(`
+                    <section class="pdf-section">
+                        <h2 style="font-size: 14px; font-weight: 800; margin: 0 0 8px 0; color: #0f172a;">5. Training Milestones</h2>
+                        <table class="pdf-table">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Milestone</th>
+                                    <th>Details / Notes</th>
+                                </tr>
+                            </thead>
+                            <tbody>${msRows}</tbody>
+                        </table>
+                    </section>
+                `);
+            }
+
+            const reportContainer = document.getElementById('pdf-report-container');
+            reportContainer.innerHTML = htmlParts.join('');
+            closeModal('pdf-export-modal');
+
+            setTimeout(() => {
+                window.print();
+            }, 120);
+        }
+
+        // =========================================================
+        // CLEAR ALL DATA
+        // =========================================================
+        function confirmClearAllData() {
+            openConfirmModal(
+                'Clear All Data',
+                'This will permanently remove swimmer profile details, races, personal bests, milestones, and dry-land workouts. Continue?',
+                () => {
+                    appState = getBlankState();
+                    try {
+                        window.localStorage.removeItem(STORAGE_KEY);
+                    } catch (err) {
+                        console.warn('Could not clear localStorage:', err);
+                    }
+                    saveAppState();
+                    renderAll();
+                    showToast('All data cleared.', 'info');
+                }
+            );
+        }
+
+        // =========================================================
+        // MASTER RENDER & LIFECYCLE HOOKS
+        // =========================================================
+        function renderAll() {
+            renderProfileAndStats();
+            renderMedalsAndMeets();
+            renderPersonalBests();
+            renderTrainingAndMilestones();
+            renderDryLand();
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            const today = new Date();
+            const isoToday = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+            document.getElementById('dl-date').value = isoToday;
+            document.getElementById('race-date').value = isoToday;
+            document.getElementById('ms-date').value = isoToday;
+            renderAll();
+        });
+
+        window.addEventListener('resize', () => {
+            if (activeTab === 'pbs') {
+                renderProgressionChart();
+            }
+        });
+    </script>
+</body>
+</html>
+```
